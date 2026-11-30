@@ -16,3 +16,8 @@ resources:
           serving_endpoint:
             name: accord-holdrecommender
             permission: CAN_QUERY
+        - name: postgres
+          postgres:
+            branch: projects/accord-lakebase/branches/production
+            database: projects/accord-lakebase/branches/production/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE

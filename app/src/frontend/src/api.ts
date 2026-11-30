@@ -34,7 +34,11 @@ export interface AuditRow {
   from_disp: string; to_disp: string; reason_code: string; note: string;
 }
 export interface DecisionLine { invoice_id: string; inv_line_no: number; from_disp: string; }
-export interface AppConfig { reason_codes: string[]; genie_space_url: string; catalog: string; endpoint: string; }
+export interface AppConfig {
+  reason_codes: string[]; genie_space_url: string; catalog: string; endpoint: string;
+  decision_store?: string;
+  lakebase?: { enabled: boolean; online: boolean; rows?: number; error?: string };
+}
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(`/api${path}`);

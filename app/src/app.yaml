@@ -25,3 +25,17 @@ env:
     value: "01f1e38f038a1c7495f2fd6c5fe49ca9"
   - name: ACCORD_AUDIT_TABLE
     value: accord_febar_catalog.app.decisions_audit
+
+  # Lakebase operational layer (Postgres). Non-secret coordinates; the app mints a short-lived
+  # OAuth token at runtime via the service principal (accord/lakebase.py). The `postgres` app
+  # resource grants the SP permission to connect + mint credentials.
+  - name: PGHOST
+    value: ep-plain-field-e1ka3g4d.database.eastus2.azuredatabricks.net
+  - name: PGDATABASE
+    value: databricks_postgres
+  - name: PGUSER
+    value: 712c45e1-5e43-45db-86b1-5d7aad4365fe
+  - name: PGSSLMODE
+    value: require
+  - name: LAKEBASE_ENDPOINT
+    value: projects/accord-lakebase/branches/production/endpoints/primary

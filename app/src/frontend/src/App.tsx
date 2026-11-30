@@ -63,8 +63,13 @@ export default function App() {
             ))}
           </nav>
           <div className="sidebar-foot">
+            {cfg?.lakebase?.online && (
+              <div className="lakebase-badge" title={`Lakebase Postgres · ${cfg.lakebase.rows ?? "?"} decisions synced`}>
+                <span className="dot-live" /> Operational store: Lakebase
+              </div>
+            )}
             Human-in-the-loop: AI recommends &amp; explains; the analyst decides. Every decision is
-            written to a governed, append-only audit log.
+            written to a governed, append-only audit log and served from the Lakebase operational layer.
           </div>
         </aside>
 

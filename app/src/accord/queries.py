@@ -89,6 +89,37 @@ def reconciliation(vendor_id=None, reason=None, year=None, min_risk=None, search
     """, params)
 
 
+def reconciliation_base(vendor_id=None, reason=None, year=None, min_risk=None, search=None, limit=500):
+    """Raw HOLD lines from gold + batch score, WITHOUT the Delta audit overlay. The API route layers
+    the Lakebase operational 'already-decided' exclusion on top (Lakebase is the serving source)."""
+    where = ["g.disposition = 'HOLD'"]
+    params: dict = {}
+    if vendor_id:
+        where.append("g.vendor_id = :vendor_id"); params["vendor_id"] = vendor_id
+    if reason:
+        where.append("g.reason_code = :reason"); params["reason"] = reason
+    if year:
+        where.append("year(g.invoice_date) = :yr"); params["yr"] = int(year)
+    if min_risk:
+        where.append("g.amt_at_risk >= :minr"); params["minr"] = float(min_risk)
+    if search:
+        where.append("(g.invoice_no ILIKE :q OR g.product_no ILIKE :q OR g.vendor_name ILIKE :q)")
+        params["q"] = f"%{search}%"
+    clause = " AND ".join(where)
+    return query(f"""
+        SELECT g.invoice_id, g.inv_line_no, g.vendor_name, g.invoice_no, g.product_no,
+               g.amt_at_risk, g.reason_code, g.price_var_pct,
+               COALESCE(s.hold_probability, 0.0) AS hold_probability,
+               round(g.amt_at_risk * COALESCE(s.hold_probability, 0.0), 2) AS priority,
+               g.disposition AS disposition
+        FROM {CFG.match_result} g
+        LEFT JOIN {CFG.invoice_scored} s USING (invoice_id, inv_line_no)
+        WHERE {clause}
+        ORDER BY priority DESC
+        LIMIT {int(limit)}
+    """, params)
+
+
 def exceptions_by(dim: str):
     """dim in {'reason_code','vendor_name'} — grouped HOLD/REJECTED counts + $."""
     col = "reason_code" if dim == "reason_code" else "vendor_name"

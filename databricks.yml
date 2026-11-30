@@ -14,6 +14,13 @@ include:
   - ml/resources/*.yml
   - app/resources/*.yml
   # - dashboard/resources/*.yml
+
+# Force-sync the built React bundle on deploy even though it's gitignored. It's a high-entropy
+# build artifact kept out of git + the FE Bar submission, but the deployed app needs it so FastAPI
+# can serve the SPA. Rebuild with `npm --prefix app/src/frontend run build` before deploying.
+sync:
+  include:
+    - app/src/static/**
   # - agents/resources/*.yml
 
 # Bundle variables — notebooks/resources read these; NO hardcoded catalog/host literals.

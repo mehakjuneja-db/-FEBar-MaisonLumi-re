@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from accord import audit, queries as q, serving
+from accord import audit, lakebase, queries as q, serving
 from accord.config import CFG
 
 # REASON_CODES is defined in accord.ui alongside Streamlit helpers — import just the constant
@@ -99,11 +99,14 @@ def health() -> dict:
 
 @app.get("/api/config")
 def config() -> dict:
+    lb = lakebase.ping()
     return {
         "reason_codes": REASON_CODES,
         "genie_space_url": f"{CFG.host}/genie/rooms/{CFG.genie_space_id}",
         "catalog": CFG.catalog,
         "endpoint": CFG.endpoint,
+        "lakebase": lb,
+        "decision_store": "lakebase" if lb.get("online") else "delta",
     }
 
 
@@ -166,15 +169,32 @@ def reconciliation(
     limit: int = 500,
 ) -> Any:
     try:
-        df = q.reconciliation(
-            vendor_id=vendor_id or None,
-            reason=reason or None,
-            min_risk=min_risk or None,
-            search=search or None,
-            limit=limit,
-        )
+        # Operational path: raw HOLD lines from gold (Delta) with the "already-decided" exclusion
+        # served from the Lakebase operational copy. Falls back to the Delta audit overlay if
+        # Lakebase is unavailable.
+        decisions = lakebase.effective_dispositions()
+        if decisions is not None:
+            # Fetch the full ranked HOLD set, then exclude lines already actioned in the Lakebase
+            # operational store, then take the top N. (Excluding before LIMIT is essential — the
+            # highest-$ lines may already be decided.)
+            df = q.reconciliation_base(
+                vendor_id=vendor_id or None, reason=reason or None,
+                min_risk=min_risk or None, search=search or None, limit=max(limit, 20000),
+            )
+            if not df.empty:
+                actioned = {k for k, v in decisions.items() if v in ("APPROVED", "REJECTED")}
+                keep = [(str(r.invoice_id), int(r.inv_line_no)) not in actioned
+                        for r in df.itertuples()]
+                df = df[keep].head(limit)
+            source = "lakebase"
+        else:
+            df = q.reconciliation(
+                vendor_id=vendor_id or None, reason=reason or None,
+                min_risk=min_risk or None, search=search or None, limit=limit,
+            )
+            source = "delta"
         total_risk = float(df["amt_at_risk"].sum()) if not df.empty else 0.0
-        return {"rows": _records(df), "count": int(len(df)), "total_risk": total_risk}
+        return {"rows": _records(df), "count": int(len(df)), "total_risk": total_risk, "source": source}
     except Exception as e:  # noqa: BLE001
         return _err(e)
 
@@ -375,6 +395,11 @@ def ask(req: AskRequest) -> Any:
 @app.get("/api/audit")
 def audit_trail(limit: int = 500) -> Any:
     try:
+        # Read the operational decision log from the Lakebase synced copy (low-latency);
+        # fall back to the governed Delta table if Lakebase is unavailable.
+        rows = lakebase.recent_decisions(limit)
+        if rows is not None:
+            return [{k: _jsonable(v) for k, v in r.items()} for r in rows]
         return _records(audit.read_recent(limit))
     except Exception as e:  # noqa: BLE001
         return _err(e)
