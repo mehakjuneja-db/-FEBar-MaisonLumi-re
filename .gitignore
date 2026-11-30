@@ -25,3 +25,7 @@ build/
 
 # OS
 .DS_Store
+
+# build artifacts / lockfile kept out of submission (high-entropy integrity hashes)
+app/src/static/
+app/src/frontend/package-lock.json
