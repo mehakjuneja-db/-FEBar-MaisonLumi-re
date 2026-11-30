@@ -1,0 +1,18 @@
+# Phase 4 — Invoice Reconciliation Workbench (Databricks App, Streamlit).
+# Declaring the warehouse + endpoint as resources auto-grants the app's service principal
+# CAN_USE / CAN_QUERY on them. UC table SELECT/MODIFY are granted separately (see app/RUNBOOK.md).
+resources:
+  apps:
+    accord_ap_workbench:
+      name: accord-ap-workbench
+      description: "Accord — AP Invoice Reconciliation Workbench (3-way match, human-in-the-loop)."
+      source_code_path: ../src
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: a94a22f8652d85c1
+            permission: CAN_USE
+        - name: serving
+          serving_endpoint:
+            name: accord-holdrecommender
+            permission: CAN_QUERY

@@ -12,6 +12,7 @@ resources:
         # Portable feeds root — referenced as ${feeds_root} inside the SQL.
         feeds_root: /Volumes/${var.catalog}/landing${var.schema_suffix}/feeds
       libraries:
+        # Recursive '**' (not '**/*.sql') — the pipelines API rejects a single-asterisk
+        # trailing pattern. pipeline/src holds only .sql today.
         - glob:
-            include: ../src/**/*.sql
-        # add a ../src/**/*.py glob here when P2/P3 introduce Python transforms
+            include: ../src/**

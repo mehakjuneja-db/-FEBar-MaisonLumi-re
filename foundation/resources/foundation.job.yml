@@ -12,6 +12,15 @@ resources:
               catalog: ${var.catalog}
               schema_suffix: ${var.schema_suffix}
 
+        - task_key: f1b_seed_match_config
+          depends_on:
+            - task_key: f1_uc_setup
+          notebook_task:
+            notebook_path: ../src/05_seed_match_config.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema_suffix: ${var.schema_suffix}
+
         - task_key: f2_generate_documents
           depends_on:
             - task_key: f1_uc_setup

@@ -25,6 +25,10 @@ from sklearn.inspection import permutation_importance
 
 mlflow.set_registry_uri("databricks-uc")
 user = spark.sql("SELECT current_user()").first()[0]
+# set_experiment does NOT create the parent folder — pre-create it so this is portable across
+# workspaces (idempotent; no-op if it already exists).
+from databricks.sdk import WorkspaceClient
+WorkspaceClient().workspace.mkdirs(f"/Users/{user}/accord")
 mlflow.set_experiment(f"/Users/{user}/accord/mlflow_holdrecommender")
 
 # COMMAND ----------

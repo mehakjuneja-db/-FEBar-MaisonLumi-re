@@ -12,7 +12,7 @@ include:
   - foundation/resources/*.yml
   - pipeline/resources/*.yml
   - ml/resources/*.yml
-  # - app/resources/*.yml
+  - app/resources/*.yml
   # - dashboard/resources/*.yml
   # - agents/resources/*.yml
 
@@ -31,6 +31,18 @@ targets:
     default: true
     workspace:
       host: https://fevm-accord-febar.cloud.databricks.com
+    variables:
+      catalog: accord_febar_catalog
+      schema_suffix: ""
+
+  # SLED demo env — durable home for the Accord build after the FEVM workspace is retired.
+  # Cross-cloud from dev (FEVM=AWS, this=Azure): nothing is copied — the build regenerates here
+  # from the synthetic generator + scripts. If this metastore restricts catalog creation, switch
+  # `catalog` to a namespaced value (e.g. mjuneja_accord) — it's a variable, so no code changes.
+  sled:
+    mode: development
+    workspace:
+      host: https://adb-3438839487639471.11.azuredatabricks.net
     variables:
       catalog: accord_febar_catalog
       schema_suffix: ""

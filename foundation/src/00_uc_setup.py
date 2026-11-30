@@ -32,16 +32,30 @@ print(f"Schemas       : {[s + SUFFIX for s in SCHEMAS]}")
 
 # COMMAND ----------
 # MAGIC %md ## 1. Catalog + medallion schemas
-# MAGIC On a shared FEVM metastore you don't have `CREATE CATALOG` and the catalog is pre-provisioned,
-# MAGIC so we *try* to create it but tolerate `PERMISSION_DENIED` — you own the schemas within it.
+# MAGIC Catalog creation varies by metastore, so we *try* to create it but tolerate the cases where it
+# MAGIC must be pre-provisioned and simply used:
+# MAGIC  - shared FEVM metastore: no `CREATE CATALOG` privilege → `PERMISSION_DENIED`.
+# MAGIC  - Default-Storage metastore (no metastore storage root): a bare `CREATE CATALOG` can't resolve a
+# MAGIC    location, so the catalog is pre-created once with an explicit `--storage-root`; even
+# MAGIC    `IF NOT EXISTS` then still raises `UC_METASTORE_STORAGE_ROOT_URL_NOT_FOUND`. We own the
+# MAGIC    schemas within it either way.
 
 # COMMAND ----------
 try:
     spark.sql(f"CREATE CATALOG IF NOT EXISTS {CATALOG}")
     print(f"  ✓ catalog {CATALOG} (created or already present)")
 except Exception as e:
-    if "PERMISSION_DENIED" in str(e) or "CREATE CATALOG" in str(e):
-        print(f"  ℹ catalog {CATALOG} is pre-provisioned (no CREATE CATALOG on this metastore) — using it.")
+    msg = str(e)
+    tolerable = (
+        "PERMISSION_DENIED" in msg
+        or "CREATE CATALOG" in msg
+        or "STORAGE_ROOT_URL_NOT_FOUND" in msg   # default-storage metastore: catalog is pre-created
+        or "already exists" in msg.lower()
+    )
+    # Confirm the catalog really is there before swallowing the error.
+    exists = CATALOG in [r["catalog"] for r in spark.sql("SHOW CATALOGS").collect()]
+    if tolerable and exists:
+        print(f"  ℹ catalog {CATALOG} is pre-provisioned on this metastore — using it.")
     else:
         raise
 

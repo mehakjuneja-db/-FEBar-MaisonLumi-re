@@ -1,0 +1,27 @@
+# Databricks App runtime config (FastAPI + React SPA). No secrets — auth is the app's service principal.
+#
+# The platform assigns the port dynamically via $DATABRICKS_APP_PORT and its proxy forwards only
+# there (hardcoding 8080 → the edge shows "App Not Available"/502). The command MUST be `sh -c`
+# form so ${DATABRICKS_APP_PORT} expands — an exec-form list does NOT expand ${...}.
+#
+# Databricks Apps runs `pip install -r requirements.txt` but does NOT run `npm build`, so the React
+# app is built locally and the static `dist` is shipped under ./static; FastAPI serves it.
+command:
+  - sh
+  - -c
+  - python -m uvicorn backend.main:app --host 0.0.0.0 --port ${DATABRICKS_APP_PORT:-8000}
+
+env:
+  # Accord config — resolved by accord/config.py. Catalog/warehouse/endpoint/genie are not secrets.
+  - name: ACCORD_CATALOG
+    value: accord_febar_catalog
+  - name: ACCORD_SCHEMA_SUFFIX
+    value: ""
+  - name: ACCORD_WAREHOUSE_ID
+    value: a94a22f8652d85c1
+  - name: ACCORD_SERVING_ENDPOINT
+    value: accord-holdrecommender
+  - name: ACCORD_GENIE_SPACE_ID
+    value: "01f1e38f038a1c7495f2fd6c5fe49ca9"
+  - name: ACCORD_AUDIT_TABLE
+    value: accord_febar_catalog.app.decisions_audit
